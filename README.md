@@ -12,7 +12,8 @@ computer and is free. Only the face changes: your hair, body and background stay
 
 ## Install
 
-1. Download `FaceChanger-Setup.exe` from this repository's **Releases** page.
+1. Open [release/FaceChanger-Setup.exe](release/FaceChanger-Setup.exe) on GitHub and click the
+   **Download raw file** button.
 2. Run it. The installer is not code-signed, so Windows may warn you: click **More info**, then
    **Run anyway**.
 3. A black window shows the downloads (about 4 GB: Python, PyTorch and the face models). Keep it
