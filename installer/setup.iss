@@ -13,7 +13,12 @@ PrivilegesRequired=lowest
 RedirectionGuard=no
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
+; one click: no pages to click through, it installs as soon as it is opened
+DisableWelcomePage=yes
+DisableDirPage=yes
 DisableProgramGroupPage=yes
+DisableReadyPage=yes
+DisableFinishedPage=yes
 ExtraDiskSpaceRequired=9000000000
 SetupIconFile=..\app\icon.ico
 UninstallDisplayIcon={app}\app\icon.ico
@@ -41,6 +46,9 @@ Source: "setup.ps1"; DestDir: "{app}\installer"; Flags: ignoreversion; AfterInst
 Name: "{autoprograms}\Face Changer"; Filename: "{app}\.venv\Scripts\pythonw.exe"; Parameters: """{app}\app\main.py"""; WorkingDir: "{app}"; IconFilename: "{app}\app\icon.ico"; Check: SetupWorked
 Name: "{autodesktop}\Face Changer"; Filename: "{app}\.venv\Scripts\pythonw.exe"; Parameters: """{app}\app\main.py"""; WorkingDir: "{app}"; IconFilename: "{app}\app\icon.ico"; Tasks: desktopicon; Check: SetupWorked
 
+[Run]
+Filename: "{app}\.venv\Scripts\pythonw.exe"; Parameters: """{app}\app\main.py"""; WorkingDir: "{app}"; Flags: nowait skipifsilent; Check: SetupWorked
+
 [UninstallDelete]
 ; not app\characters: those are the user's photos
 Type: filesandordirs; Name: "{app}\.venv"
@@ -57,6 +65,19 @@ var
 function SetupWorked: Boolean;
 begin
   Result := Worked;
+end;
+
+// the desktop icon stays on by default; its page would be the one remaining click
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  Result := PageID = wpSelectTasks;
+end;
+
+// Inno still shows its Ready page when no other page is left, so press Install there ourselves
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if CurPageID = wpReady then
+    WizardForm.NextButton.OnClick(WizardForm.NextButton);
 end;
 
 procedure RunSetup;
