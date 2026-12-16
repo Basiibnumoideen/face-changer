@@ -1,0 +1,6 @@
+# torch comes first, from its own index: see README.md
+onnxruntime-gpu==1.19.2
+insightface==0.7.3
+numpy==1.26.4
+opencv-python==4.10.0.84
+PySide6-Essentials==6.8.3

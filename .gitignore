@@ -1,0 +1,11 @@
+# photos of real people stay on this computer
+characters/
+trending characters.html
+# models are large and may not be redistributed
+models/
+# downloaded runtimes and installers
+engine/
+downloads/
+.venv/
+__pycache__/
+*.log
