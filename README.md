@@ -25,8 +25,8 @@ computer and is free. Only the face changes: your hair, body and background stay
 It needs no administrator rights and uses about 6.5 GB in
 the folder you choose (by default `%LOCALAPPDATA%\Programs\FaceChanger`).
 
-**If setup stops**, check your internet connection and run the installer again; it keeps what was
-already downloaded. The reason is written in `install.log` in the folder above.
+**If setup stops**, check your internet connection and run the installer again; it keeps what has
+finished downloading. The reason is written in `install.log` in the folder above.
 
 **To remove it**, use Windows Settings > Apps > Face Changer. Your characters and their photos are
 kept in the `characters` folder; delete it yourself if you no longer want them.

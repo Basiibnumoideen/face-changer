@@ -108,7 +108,7 @@ begin
   if (CurPageID = wpInstalling) and LoadStringFromFile(ExpandConstant('{app}\setup.pid'), Id) then
   begin
     Cancel := False;
-    if MsgBox('Stop the downloads? You can run setup again later; it continues where it stopped.',
+    if MsgBox('Stop the downloads? You can run setup again later; it keeps what has finished downloading.',
       mbConfirmation, MB_YESNO) = IDYES then
       Exec('taskkill.exe', '/F /T /PID ' + Trim(String(Id)), '', SW_HIDE, ewWaitUntilTerminated, Code);
   end;
@@ -119,7 +119,7 @@ begin
   if (CurPageID = wpFinished) and not Worked then
   begin
     WizardForm.FinishedHeadingLabel.Caption := 'Face Changer is not ready yet';
-    WizardForm.FinishedLabel.Caption := 'The downloads did not finish. Run this installer again: it continues where it stopped.' + #13#10#13#10 +
+    WizardForm.FinishedLabel.Caption := 'The downloads did not finish. Run this installer again: it keeps what has finished downloading.' + #13#10#13#10 +
       'The reason is in install.log, in the folder you installed to.';
   end;
 end;
