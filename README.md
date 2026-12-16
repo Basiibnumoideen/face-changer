@@ -7,14 +7,33 @@ computer and is free. Only the face changes: your hair, body and background stay
 
 - Windows 11 (64-bit)
 - An NVIDIA graphics card with 6 GB or more and a recent driver (built on an RTX 4050 laptop)
-- A webcam, and about 8 GB of free disk space
-- [Python 3.10](https://www.python.org/downloads/release/python-31011/) (64-bit)
-- [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/),
-  "Desktop development with C++" (needed to install `insightface`)
+- A webcam, internet for the first install, and about 9 GB of free disk space
+- Close games while you use it: they share the graphics card and slow the video down
 
 ## Install
 
-These steps have not yet been tried on a clean computer. Open PowerShell in the project folder.
+1. Download `FaceChanger-Setup.exe` from this repository's **Releases** page.
+2. Run it. The installer is not code-signed, so Windows may warn you: click **More info**, then
+   **Run anyway**.
+3. A black window shows the downloads (about 4 GB: Python, PyTorch and the face models). Keep it
+   open until it closes. The time depends on your internet speed.
+4. Start **Face Changer** from the desktop or the Start menu.
+
+It needs no administrator rights and uses about 6.5 GB in
+`%LOCALAPPDATA%\Programs\FaceChanger`.
+
+**If setup stops**, check your internet connection and run the installer again; it keeps what was
+already downloaded. The reason is written in `install.log` in the folder above.
+
+**To remove it**, use Windows Settings > Apps > Face Changer. Your characters and their photos are
+kept in the `characters` folder; delete it yourself if you no longer want them.
+
+## Run from source
+
+For developers. These steps have not been tried on a clean computer. They also need
+[Python 3.10](https://www.python.org/downloads/release/python-31011/) and
+[Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/)
+("Desktop development with C++", for `insightface`). Open PowerShell in the project folder.
 
 1. Make a private Python environment:
 
@@ -45,6 +64,16 @@ py -3.10 -m venv .venv
 5. Double-click `Face Changer.bat`. The first start downloads the face finding models (about
    280 MB) into `models`.
 
+## Build the installer
+
+You need a working environment, [Inno Setup 6](https://jrsoftware.org/isinfo.php) and
+[uv.exe](https://github.com/astral-sh/uv/releases). This writes
+`installer\build\out\FaceChanger-Setup.exe`:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File installer\build.ps1 -Python .venv\Scripts\python.exe -Uv C:\path\to\uv.exe -Iscc "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+```
+
 ## Use
 
 1. Click **Add character** and choose clear photos of one person, or drag photos onto the window.
@@ -64,5 +93,6 @@ face. The face should be at least 120 pixels wide. Three to five photos work bet
 
 - `app/main.py` - the window
 - `app/swap.py` - the face swap
+- `installer/` - builds `FaceChanger-Setup.exe`
 - `tests/` - `test_characters.py` needs no graphics card. `test_app.py` and `python app/swap.py --test`
   also need the sample video from the FasterLivePortrait package, which is not included.

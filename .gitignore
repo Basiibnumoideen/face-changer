@@ -9,3 +9,6 @@ downloads/
 .venv/
 __pycache__/
 *.log
+# installer build output and test installs
+installer/build/
+testinstall/
