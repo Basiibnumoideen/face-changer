@@ -1,0 +1,60 @@
+FACE CHANGER - LICENCE AGREEMENT AND DISCLAIMER
+
+Please read this before installing. If you choose "I accept the agreement", you agree to all of it. If you do not agree, close the installer.
+
+
+1. WHAT THIS SOFTWARE DOES
+
+Face Changer replaces the face in your own live webcam video with a face taken from photos you add. The result can look convincing. You are responsible for how you use it.
+
+
+2. ALLOWED USE
+
+You may use Face Changer for personal, non-commercial purposes such as fun, learning and research.
+
+You may NOT use it to:
+
+  - pretend to be another real person in order to mislead anyone;
+  - commit fraud, scams, identity theft or any other crime;
+  - get past identity checks, face recognition or video verification;
+  - harass, bully, threaten, shame or defame anyone;
+  - make sexual, violent or hateful content with another person's face;
+  - use a person's face without their permission where the law requires it;
+  - create election, news or political content that could be taken as real;
+  - any commercial purpose (see section 4).
+
+When you show or share the result with others, tell them that the face has been changed.
+
+
+3. YOUR PHOTOS AND CHARACTERS
+
+You may add only photos that you have the right to use. A person's face and a photograph of it may be protected by privacy, publicity and copyright law. No characters or photos of people come with this software.
+
+
+4. FACE MODELS AND OTHER PARTS
+
+The face finding and face swapping models come from InsightFace and are provided for NON-COMMERCIAL RESEARCH USE ONLY. They are downloaded during installation and are not made by the makers of Face Changer.
+
+Setup also downloads and uses other software, each under its own licence, including Python (PSF licence), PyTorch (BSD), ONNX Runtime (MIT), InsightFace code (MIT), OpenCV (Apache 2.0), PySide6 / Qt (LGPL 3.0) and uv (MIT or Apache 2.0). The installer was made with Inno Setup.
+
+
+5. PRIVACY
+
+Face Changer processes your camera and your photos on your computer. It does not upload them.
+
+During installation it downloads files from python.org mirrors on GitHub, pytorch.org, pypi.org, huggingface.co and github.com. Those services can see your internet address, as with any download.
+
+
+6. NO WARRANTY
+
+The software is provided "as is", without any warranty. It may fail, lose your face for a moment and show your real face, run slowly, or stop working.
+
+
+7. LIMIT OF LIABILITY
+
+As far as the law allows, the makers of Face Changer are not liable for any loss or damage that comes from installing or using it, or from what anyone does with the video it produces. You are responsible for following the laws where you live.
+
+
+8. ENDING
+
+This agreement ends if you break any part of it. You must then remove the software.

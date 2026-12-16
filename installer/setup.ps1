@@ -1,6 +1,5 @@
 # Run by the installer: builds the app's own Python inside its folder and fetches the face models.
-# Safe to run again: what is already there is kept.
-param([switch]$NoPause)
+# Safe to run again: what is already there is kept. The installer shows the "== " lines.
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -15,7 +14,7 @@ $env:UV_PYTHON_INSTALL_DIR = "$root\python"
 $env:UV_CACHE_DIR = "$root\cache"
 
 function Invoke-Step($text, [scriptblock]$command) {
-    Write-Host "`n== $text" -ForegroundColor Yellow
+    Write-Host "== $text"
     Add-Content $log "$(Get-Date -Format s)  $text"
     $global:LASTEXITCODE = 0
     # keep what the tool says, so a failure can be read in the log. Continue: PowerShell 5.1
@@ -32,6 +31,7 @@ function Invoke-Step($text, [scriptblock]$command) {
 try {
     Set-Location $root
     Set-Content $log "Face Changer setup"
+    Set-Content "$root\setup.pid" $PID  # for the installer's Cancel button
     if (-not (Get-CimInstance Win32_VideoController | Where-Object Name -match 'NVIDIA')) {
         throw 'Face Changer needs an NVIDIA graphics card, and none was found.'
     }
@@ -65,8 +65,6 @@ try {
 }
 catch {
     Add-Content $log "FAILED: $_"
-    Write-Host "`nSetup failed: $_" -ForegroundColor Red
-    Write-Host "Log: $log"
-    if (-not $NoPause) { Read-Host 'Press Enter to close' | Out-Null }
+    Write-Host "Setup failed: $_"
     exit 1
 }

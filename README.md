@@ -14,15 +14,16 @@ computer and is free. Only the face changes: your hair, body and background stay
 
 1. Open [release/FaceChanger-Setup.exe](release/FaceChanger-Setup.exe) on GitHub and click the
    **Download raw file** button.
-2. Double-click the file. There are no questions: it installs everything, adds a desktop icon and
-   opens Face Changer.
-
-The installer is not code-signed, so Windows may first warn you: click **More info**, then
-**Run anyway**. A black window shows the downloads (about 4 GB: Python, PyTorch and the face
-models). Keep it open until it closes. The time depends on your internet speed.
+2. Your browser may say the file "isn't commonly downloaded". Choose **...** > **Keep**, then
+   **Show more** > **Keep anyway**.
+3. Double-click the file. The installer is not code-signed, so Windows may warn you: click
+   **More info**, then **Run anyway**.
+4. Follow the pages: read and accept the agreement, choose the folder and the shortcuts, then
+   **Install**. About 4 GB (Python, PyTorch and the face models) is downloaded; the time depends on
+   your internet speed.
 
 It needs no administrator rights and uses about 6.5 GB in
-`%LOCALAPPDATA%\Programs\FaceChanger`.
+the folder you choose (by default `%LOCALAPPDATA%\Programs\FaceChanger`).
 
 **If setup stops**, check your internet connection and run the installer again; it keeps what was
 already downloaded. The reason is written in `install.log` in the folder above.

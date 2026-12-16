@@ -4,7 +4,7 @@
 [Setup]
 AppId={{B7D1F3A4-52C8-4E0B-9C6A-1E8F4D2A7B35}
 AppName=Face Changer
-AppVersion=1.0
+AppVersion=1.1
 DefaultDirName={localappdata}\Programs\FaceChanger
 ; per user, no admin: the app saves characters into its own folder
 PrivilegesRequired=lowest
@@ -13,12 +13,13 @@ PrivilegesRequired=lowest
 RedirectionGuard=no
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-; one click: no pages to click through, it installs as soon as it is opened
-DisableWelcomePage=yes
-DisableDirPage=yes
+; the usual pages: welcome, agreement, folder, shortcuts, ready, progress, finish
+DisableWelcomePage=no
+DisableDirPage=no
 DisableProgramGroupPage=yes
-DisableReadyPage=yes
-DisableFinishedPage=yes
+LicenseFile=license.txt
+WizardImageFile=wizard.bmp
+WizardSmallImageFile=wizard-small.bmp
 ExtraDiskSpaceRequired=9000000000
 SetupIconFile=..\app\icon.ico
 UninstallDisplayIcon={app}\app\icon.ico
@@ -28,14 +29,19 @@ Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 
+[Messages]
+WelcomeLabel2=This installs [name/ver] for your Windows account.%n%nYou need an NVIDIA graphics card, about 9 GB of free space and an internet connection: about 4 GB is downloaded during setup.
+
 [Tasks]
-Name: "desktopicon"; Description: "Add a desktop icon"
+Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Shortcuts:"
+Name: "startmenuicon"; Description: "Add to the Start menu"; GroupDescription: "Shortcuts:"
 
 [Files]
 Source: "..\app\*.py"; DestDir: "{app}\app"; Flags: ignoreversion
 Source: "..\app\icon.ico"; DestDir: "{app}\app"; Flags: ignoreversion
 Source: "..\requirements.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "license.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "constraints.txt"; DestDir: "{app}\installer"; Flags: ignoreversion
 Source: "build\uv.exe"; DestDir: "{app}\installer"; Flags: ignoreversion
 Source: "build\wheels\*.whl"; DestDir: "{app}\installer\wheels"; Flags: ignoreversion
@@ -43,11 +49,11 @@ Source: "build\wheels\*.whl"; DestDir: "{app}\installer\wheels"; Flags: ignoreve
 Source: "setup.ps1"; DestDir: "{app}\installer"; Flags: ignoreversion; AfterInstall: RunSetup
 
 [Icons]
-Name: "{autoprograms}\Face Changer"; Filename: "{app}\.venv\Scripts\pythonw.exe"; Parameters: """{app}\app\main.py"""; WorkingDir: "{app}"; IconFilename: "{app}\app\icon.ico"; Check: SetupWorked
+Name: "{autoprograms}\Face Changer"; Filename: "{app}\.venv\Scripts\pythonw.exe"; Parameters: """{app}\app\main.py"""; WorkingDir: "{app}"; IconFilename: "{app}\app\icon.ico"; Tasks: startmenuicon; Check: SetupWorked
 Name: "{autodesktop}\Face Changer"; Filename: "{app}\.venv\Scripts\pythonw.exe"; Parameters: """{app}\app\main.py"""; WorkingDir: "{app}"; IconFilename: "{app}\app\icon.ico"; Tasks: desktopicon; Check: SetupWorked
 
 [Run]
-Filename: "{app}\.venv\Scripts\pythonw.exe"; Parameters: """{app}\app\main.py"""; WorkingDir: "{app}"; Flags: nowait skipifsilent; Check: SetupWorked
+Filename: "{app}\.venv\Scripts\pythonw.exe"; Parameters: """{app}\app\main.py"""; WorkingDir: "{app}"; Description: "Open Face Changer"; Flags: postinstall nowait skipifsilent; Check: SetupWorked
 
 [UninstallDelete]
 ; not app\characters: those are the user's photos
@@ -67,17 +73,16 @@ begin
   Result := Worked;
 end;
 
-// the desktop icon stays on by default; its page would be the one remaining click
-function ShouldSkipPage(PageID: Integer): Boolean;
-begin
-  Result := PageID = wpSelectTasks;
-end;
+function EnableWindow(Window: HWND; Enable: BOOL): BOOL;
+  external 'EnableWindow@user32.dll stdcall';
 
-// Inno still shows its Ready page when no other page is left, so press Install there ourselves
-procedure CurPageChanged(CurPageID: Integer);
+// setup.ps1 announces each download as "== what it is doing"
+procedure OnSetupLine(const S: String; const Error, FirstLine: Boolean);
 begin
-  if CurPageID = wpReady then
-    WizardForm.NextButton.OnClick(WizardForm.NextButton);
+  // Inno switches the window off while it waits; on again, so Cancel can be pressed
+  EnableWindow(WizardForm.Handle, True);
+  if Copy(S, 1, 3) = '== ' then
+    WizardForm.StatusLabel.Caption := Copy(S, 4, Length(S)) + '...';
 end;
 
 procedure RunSetup;
@@ -85,14 +90,38 @@ var
   Code: Integer;
   Params: String;
 begin
-  WizardForm.StatusLabel.Caption := 'Downloading Python, packages and face models (about 4 GB). See the other window.';
+  WizardForm.StatusLabel.Caption := 'Preparing...';
+  WizardForm.FilenameLabel.Caption := 'About 4 GB is downloaded. This can take a while, so please keep this window open.';
+  WizardForm.ProgressGauge.Style := npbstMarquee;
   Params := '-NoProfile -ExecutionPolicy Bypass -File "' + ExpandConstant('{app}\installer\setup.ps1') + '"';
-  if WizardSilent then
-    Params := Params + ' -NoPause';
-  Worked := Exec('powershell.exe', Params, '', SW_SHOW, ewWaitUntilTerminated, Code) and (Code = 0);
-  if not Worked then
-    SuppressibleMsgBox('Setup could not finish. Check your internet connection and run the installer again.' + #13#10 +
-      'Details: ' + ExpandConstant('{app}\install.log'), mbCriticalError, MB_OK, IDOK);
+  Worked := ExecAndLogOutput('powershell.exe', Params, '', SW_HIDE, ewWaitUntilTerminated, Code, @OnSetupLine) and (Code = 0);
+  WizardForm.ProgressGauge.Style := npbstNormal;
+  DeleteFile(ExpandConstant('{app}\setup.pid'));
+end;
+
+// Cancel while downloading: stop setup.ps1 and everything it started
+procedure CancelButtonClick(CurPageID: Integer; var Cancel, Confirm: Boolean);
+var
+  Id: AnsiString;
+  Code: Integer;
+begin
+  if (CurPageID = wpInstalling) and LoadStringFromFile(ExpandConstant('{app}\setup.pid'), Id) then
+  begin
+    Cancel := False;
+    if MsgBox('Stop the downloads? You can run setup again later; it continues where it stopped.',
+      mbConfirmation, MB_YESNO) = IDYES then
+      Exec('taskkill.exe', '/F /T /PID ' + Trim(String(Id)), '', SW_HIDE, ewWaitUntilTerminated, Code);
+  end;
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if (CurPageID = wpFinished) and not Worked then
+  begin
+    WizardForm.FinishedHeadingLabel.Caption := 'Face Changer is not ready yet';
+    WizardForm.FinishedLabel.Caption := 'The downloads did not finish. Run this installer again: it continues where it stopped.' + #13#10#13#10 +
+      'The reason is in install.log, in the folder you installed to.';
+  end;
 end;
 
 function GetCustomSetupExitCode: Integer;
