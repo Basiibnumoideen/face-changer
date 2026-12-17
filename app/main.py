@@ -28,8 +28,7 @@ if sys.stdout is None:  # pythonw: libraries that print would crash without some
 try:
     import torch  # noqa: F401  before Qt, so their DLLs do not clash
     import cv2
-    from PySide6.QtCore import QEvent, QFile, QLockFile, QPointF, QPropertyAnimation, QRect, QRectF, QSize, Qt, QThread, \
-        QTimer, Signal
+    from PySide6.QtCore import QFile, QLockFile, QPointF, QRectF, QSize, Qt, QThread, QTimer, Signal
     from PySide6.QtGui import QColor, QFont, QIcon, QImage, QKeySequence, QPainter, QPainterPath, QPen, QPixmap, \
         QPolygonF, QShortcut
     from PySide6.QtWidgets import (QApplication, QButtonGroup, QDialog, QFileDialog, QHBoxLayout,
@@ -60,9 +59,9 @@ QPushButton#round[role="go"]:hover {{ background: #f6c668; }}
 QPushButton#round[role="go"]:disabled {{ background: #3b3a34; }}
 QPushButton#round[role="stop"] {{ background: {STOP}; }}
 QPushButton#round[role="stop"]:hover {{ background: #e97562; }}
-QPushButton#flat {{ background: transparent; border: 2px solid transparent; border-radius: 22px; padding: 0;
+QPushButton#flat {{ background: rgba(0, 0, 0, 110); border: 2px solid transparent; border-radius: 22px; padding: 0;
                     min-width: 44px; max-width: 44px; min-height: 44px; max-height: 44px; }}
-QPushButton#flat:hover {{ background: #2c2f37; }}
+QPushButton#flat:hover {{ background: rgba(60, 64, 74, 200); }}
 QPushButton#flat:focus {{ border-color: {TEXT}; }}
 QWidget#bar {{ background: #23252b; border-radius: 32px; }}
 QToolButton {{ background: transparent; border: 1px solid transparent; border-radius: 10px; padding: 6px 2px;
@@ -74,9 +73,10 @@ QToolButton#pill {{ background: #2c2f37; border: 2px solid transparent; border-r
 QToolButton#pill:hover {{ background: #3a3e48; }}
 QToolButton#pill:focus {{ border-color: {TEXT}; }}
 QScrollArea {{ border: none; }}
-QWidget#panel[overlay="true"] {{ background: rgba(20, 21, 25, 228); border: 1px solid {LINE}; border-radius: 24px; }}
-#panel[overlay="true"] QScrollArea, #panel[overlay="true"] QScrollArea > QWidget,
-#panel[overlay="true"] QScrollArea > QWidget > QWidget {{ background: transparent; }}
+QWidget#panel {{ background: transparent; }}
+QWidget#dock[overlay="true"] {{ background: rgba(20, 21, 25, 228); border: 1px solid {LINE}; border-radius: 24px; }}
+#dock[overlay="true"] QScrollArea, #dock[overlay="true"] QScrollArea > QWidget,
+#dock[overlay="true"] QScrollArea > QWidget > QWidget {{ background: transparent; }}
 QScrollBar:horizontal {{ height: 8px; background: transparent; }}
 QScrollBar::handle:horizontal {{ background: {LINE}; border-radius: 4px; }}
 QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {{ width: 0; }}
@@ -380,9 +380,8 @@ class Window(QWidget):
         self.setAcceptDrops(True)
         self.resize(1040, 820)
 
-        self.fullscreen = self.panel_shown = False
-        self.models_shown = True
-        self.last_mouse = None
+        self.fullscreen = False
+        self.models_shown = True  # the dock: the faces and the buttons
         self.page = layout = QVBoxLayout(self)
         layout.setContentsMargins(*MARGINS)
         layout.setSpacing(10)
@@ -391,9 +390,8 @@ class Window(QWidget):
         self.screen.doubleClicked.connect(self.toggle_fullscreen)
         layout.addWidget(self.screen, 1)
 
-        # everything under the video. In full screen it floats over the video and slides away
+        # under the video; in full screen it floats over it. Only the pill is always there
         self.panel = QWidget(objectName="panel")
-        self.panel.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         below = QVBoxLayout(self.panel)
         below.setContentsMargins(0, 0, 0, 0)
         below.setSpacing(8)
@@ -404,6 +402,11 @@ class Window(QWidget):
         self.pill.clicked.connect(lambda: self.set_models(not self.models_shown))
         below.addWidget(self.pill, 0, Qt.AlignmentFlag.AlignHCenter)
 
+        self.dock = QWidget(objectName="dock")  # the container: gone completely when the pill is off
+        self.dock.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        inside = QVBoxLayout(self.dock)
+        inside.setContentsMargins(0, 0, 0, 0)
+        inside.setSpacing(8)
         strip = QWidget()
         self.tiles = QHBoxLayout(strip)
         self.tiles.setContentsMargins(0, 0, 0, 0)
@@ -413,17 +416,13 @@ class Window(QWidget):
         self.strip.setWidgetResizable(True)
         self.strip.setFixedHeight(TILE + 50)
         self.strip.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        below.addWidget(self.strip)
+        inside.addWidget(self.strip)
 
         self.start = self.round_button("camera", "Start camera (Space)", self.toggle)
         self.start.setEnabled(False)
         self.add_button = self.round_button("add", "Add a character", lambda: self.add())
         self.add_button.setEnabled(False)
         self.help_button = self.round_button("help", "How to add a character", self.show_help)
-        self.full = QPushButton(objectName="flat")
-        self.full.setIconSize(QSize(24, 24))
-        self.full.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.full.clicked.connect(self.toggle_fullscreen)
         bar = QWidget(objectName="bar")
         bar.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         buttons = QHBoxLayout(bar)
@@ -432,21 +431,21 @@ class Window(QWidget):
         for button in (self.add_button, self.help_button, self.start):
             buttons.addWidget(button)
         row = QHBoxLayout()
-        row.addSpacing(44)  # as wide as the full screen button, so the bar stays in the middle
         row.addStretch()
         row.addWidget(bar)
         row.addStretch()
-        row.addWidget(self.full, 0, Qt.AlignmentFlag.AlignBottom)
-        below.addLayout(row)
+        inside.addLayout(row)
+        below.addWidget(self.dock)
         layout.addWidget(self.panel)
+
+        # on its own in the bottom right corner, outside everything else
+        self.full = QPushButton(self, objectName="flat")
+        self.full.setIconSize(QSize(24, 24))
+        self.full.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.full.clicked.connect(self.toggle_fullscreen)
         self.set_models(True)
         self.show_fullscreen_icon()
 
-        self.slide = QPropertyAnimation(self.panel, b"pos", self)
-        self.slide.setDuration(220)
-        self.hide_timer = QTimer(self, singleShot=True)
-        self.hide_timer.timeout.connect(self.autohide)
-        QApplication.instance().installEventFilter(self)
         QShortcut(QKeySequence(Qt.Key.Key_F11), self, activated=self.toggle_fullscreen)
         QShortcut(QKeySequence(Qt.Key.Key_Escape), self, activated=lambda: self.set_fullscreen(False))
         QShortcut(QKeySequence(Qt.Key.Key_Space), self, activated=self.start.click)
@@ -579,8 +578,6 @@ class Window(QWidget):
         # the name is only shown while the camera is off: the video is all there is to see
         self.screen.badge = "Starting" if live else f"{TITLE}  ·  {self.card_name}"
         self.screen.update()
-        if self.fullscreen:  # controls float away while the camera runs, and stay when it does not
-            self.poke() if live else self.move_panel(True)
 
     def show_frame(self, image, found, rate):
         camera = self.sender()
@@ -701,15 +698,14 @@ class Window(QWidget):
         self.full.setAccessibleName(self.full.toolTip())
 
     def set_models(self, on):
-        """Show or hide the row of faces."""
+        """The pill: show or hide the faces and the buttons together."""
         self.models_shown = on
-        self.strip.setVisible(on)
+        self.dock.setVisible(on)
         self.pill.setIcon(icon(("chevron_down" if on else "chevron_up", "people")))
         self.pill.setToolTip("Hide characters" if on else "Show characters")
         self.pill.setAccessibleName(self.pill.toolTip())
         if self.fullscreen:
-            self.move_panel(True, animate=False)
-            self.poke()
+            self.place_panel()
 
     def toggle_fullscreen(self):
         self.set_fullscreen(not self.fullscreen)
@@ -718,87 +714,53 @@ class Window(QWidget):
         if on == self.fullscreen:
             return
         self.fullscreen = on
-        self.hide_timer.stop()
-        self.slide.stop()
-        self.panel.setProperty("overlay", on)
+        self.dock.setProperty("overlay", on)
         if on:
             self.was_maximized, self.models_before = self.isMaximized(), self.models_shown
             self.page.removeWidget(self.panel)
             self.panel.setParent(self.screen)
             self.page.setContentsMargins(0, 0, 0, 0)
             self.page.setSpacing(0)
-            self.panel.layout().setContentsMargins(18, 12, 18, 12)
+            self.dock.layout().setContentsMargins(18, 12, 18, 12)
         else:
             self.page.setContentsMargins(*MARGINS)
             self.page.setSpacing(10)
-            self.panel.layout().setContentsMargins(0, 0, 0, 0)
+            self.dock.layout().setContentsMargins(0, 0, 0, 0)
             self.page.addWidget(self.panel)
-            self.screen.unsetCursor()
-        self.panel.style().unpolish(self.panel)
-        self.panel.style().polish(self.panel)
+        self.dock.style().unpolish(self.dock)
+        self.dock.style().polish(self.dock)
         self.panel.show()
         self.show_fullscreen_icon()
         self.screen.radius = 0 if on else 16
         self.screen.update()
         if on:
-            self.set_models(False)  # full screen is for watching: the faces come back with the arrow
+            self.set_models(False)  # full screen is for watching: the pill brings the faces back
             self.showFullScreen()
-            self.move_panel(True, animate=False)
-            if self.camera:
-                self.hide_timer.start(2500)
+            self.place_panel()
         else:
             self.set_models(self.models_before)
             self.showMaximized() if self.was_maximized else self.showNormal()
+        self.place_full()
 
-    def panel_spot(self, shown):
-        width = min(self.screen.width() - 40, 1100)
+    def place_panel(self):
+        """Full screen: the pill, and the dock when it is open, float along the bottom of the video."""
+        self.panel.layout().activate()
+        width = min(self.screen.width() - 220, 1100)
         height = self.panel.sizeHint().height()
-        y = self.screen.height() - height - 24 if shown else self.screen.height() + 12
-        return QRect((self.screen.width() - width) // 2, y, width, height)
-
-    def move_panel(self, shown, animate=True):
-        self.panel.layout().activate()  # the size depends on whether the faces are shown
-        spot = self.panel_spot(shown)
-        self.slide.stop()
-        self.panel.resize(spot.size())
-        self.panel_shown = shown
-        self.screen.setCursor(Qt.CursorShape.ArrowCursor if shown else Qt.CursorShape.BlankCursor)
-        if animate:
-            self.slide.setStartValue(self.panel.pos())
-            self.slide.setEndValue(spot.topLeft())
-            self.slide.start()
-        else:
-            self.panel.move(spot.topLeft())
+        self.panel.setGeometry((self.screen.width() - width) // 2, self.screen.height() - height - 18, width, height)
         self.panel.raise_()
+        self.full.raise_()
 
-    def poke(self):
-        """The mouse moved or a key was pressed in full screen: show the controls for a while."""
-        if not self.panel_shown:
-            self.move_panel(True)
-        if self.camera:
-            self.hide_timer.start(2500)
-
-    def autohide(self):
-        if self.fullscreen and self.camera:
-            if self.panel.underMouse():
-                self.hide_timer.start(2500)
-            else:
-                self.move_panel(False)
-
-    def eventFilter(self, _, event):
-        kind = event.type()
-        if self.fullscreen and kind in (QEvent.Type.MouseMove, QEvent.Type.KeyPress):
-            # Qt repeats a move when widgets slide under a still mouse: only real moves count
-            spot = event.globalPosition().toPoint() if kind == QEvent.Type.MouseMove else None
-            if spot is None or spot != self.last_mouse:
-                self.last_mouse = spot or self.last_mouse
-                self.poke()
-        return False
+    def place_full(self):
+        edge = 18 if self.fullscreen else 14
+        self.full.move(self.width() - self.full.width() - edge, self.height() - self.full.height() - edge)
+        self.full.raise_()
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
         if self.fullscreen:
-            self.move_panel(self.panel_shown, animate=False)
+            self.place_panel()
+        self.place_full()
 
     # ---- window
 

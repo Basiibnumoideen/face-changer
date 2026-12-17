@@ -97,37 +97,39 @@ shot(window, "4-switched")
 assert "Face Changer" not in window.screen.badge, "the name must not show while the camera runs"
 assert window.start.property("role") == "stop"
 
-# hide and show the faces with the small arrow
-assert window.strip.isVisible()
+# the pill hides and shows the faces and the buttons together
+assert window.strip.isVisible() and window.start.isVisible()
 window.pill.click()
 pause(0.3)
-assert not window.strip.isVisible() and window.models_shown is False
-shot(window, "4-faces-hidden")
+assert not window.dock.isVisible() and not window.strip.isVisible() and not window.start.isVisible()
+assert window.pill.isVisible() and window.full.isVisible()
+shot(window, "4-pill-only")
 window.pill.click()
 pause(0.3)
-assert window.strip.isVisible()
+assert window.strip.isVisible() and window.start.isVisible()
 
-# full screen: video fills the window, the faces are hidden, the controls float over it and slide away
+# full screen: only the pill and the corner icon show; the pill brings the faces and buttons back
 window.set_fullscreen(True)
 pause(1.2)
 assert window.isFullScreen() and window.panel.parent() is window.screen
-assert not window.strip.isVisible(), "the faces must be hidden in full screen"
-assert window.panel_shown and window.panel.y() < window.screen.height()
+assert not window.dock.isVisible(), "the faces and buttons must be hidden in full screen"
+assert window.pill.isVisible() and window.full.isVisible()
+corner = window.full.geometry()
+assert corner.right() > window.width() - 40 and corner.bottom() > window.height() - 40, "icon is not in the corner"
+assert window.panel.geometry().bottom() < window.screen.height()
 shot(window, "4a-fullscreen")
-pause(3.5)
-assert not window.panel_shown and window.panel.y() >= window.screen.height(), "controls did not slide away"
-shot(window, "4b-fullscreen-hidden")
-window.poke()
-pause(0.6)
-assert window.panel_shown and window.panel.y() < window.screen.height(), "controls did not come back"
-window.pill.click()  # faces on again, over the video
+window.pill.click()
 pause(0.5)
-assert window.strip.isVisible() and window.panel.y() + window.panel.height() <= window.screen.height()
+assert window.dock.isVisible() and window.strip.isVisible()
+assert window.panel.geometry().right() < corner.left(), "the dock must not cover the corner icon"
 shot(window, "4c-fullscreen-faces")
+window.pill.click()
+pause(0.4)
+assert not window.dock.isVisible()
 window.toggle_fullscreen()
 pause(1)
 assert not window.isFullScreen() and window.panel.parent() is window and window.panel.isVisible()
-assert window.strip.isVisible(), "the faces were on before full screen, so they come back"
+assert window.strip.isVisible() and window.start.isVisible(), "they were on before full screen, so they come back"
 shot(window, "4d-windowed-again")
 
 Video.blank = True
