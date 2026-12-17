@@ -42,6 +42,8 @@ Source: "..\app\icon.ico"; DestDir: "{app}\app"; Flags: ignoreversion
 Source: "..\requirements.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "license.txt"; DestDir: "{app}"; Flags: ignoreversion
+; the starter characters, only on a first install and never removed again: they are the user's now
+Source: "..\characters\*"; DestDir: "{app}\characters"; Flags: onlyifdoesntexist recursesubdirs createallsubdirs uninsneveruninstall skipifsourcedoesntexist; Check: FirstInstall
 Source: "constraints.txt"; DestDir: "{app}\installer"; Flags: ignoreversion
 Source: "build\uv.exe"; DestDir: "{app}\installer"; Flags: ignoreversion
 Source: "build\wheels\*.whl"; DestDir: "{app}\installer\wheels"; Flags: ignoreversion
@@ -60,6 +62,7 @@ Filename: "{app}\.venv\Scripts\pythonw.exe"; Parameters: """{app}\app\main.py"""
 Type: filesandordirs; Name: "{app}\.venv"
 Type: filesandordirs; Name: "{app}\python"
 Type: filesandordirs; Name: "{app}\cache"
+Type: filesandordirs; Name: "{app}\download"
 Type: filesandordirs; Name: "{app}\models"
 Type: filesandordirs; Name: "{app}\app\__pycache__"
 Type: files; Name: "{app}\install.log"
@@ -67,22 +70,59 @@ Type: files; Name: "{app}\install.log"
 [Code]
 var
   Worked: Boolean;
+  Seen, Permille: Integer;
+  Step, Detail: String;
 
 function SetupWorked: Boolean;
 begin
   Result := Worked;
 end;
 
+// asked once per install: is this the first time? (the first file copied would otherwise answer "no" for the rest)
+function FirstInstall: Boolean;
+begin
+  if Seen = 0 then
+  begin
+    if DirExists(ExpandConstant('{app}\characters')) then
+      Seen := 2
+    else
+      Seen := 1;
+  end;
+  Result := Seen = 1;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssInstall then
+    Seen := 0;
+end;
+
 function EnableWindow(Window: HWND; Enable: BOOL): BOOL;
   external 'EnableWindow@user32.dll stdcall';
 
-// setup.ps1 announces each download as "== what it is doing"
+procedure ShowProgress;
+begin
+  WizardForm.StatusLabel.Caption := Step + '   ' + IntToStr(Permille div 10) + '%';
+  WizardForm.FilenameLabel.Caption := Detail;
+end;
+
+// setup.ps1 reports in lines: "== step", "@@ progress from 0 to 1000", "## detail"
 procedure OnSetupLine(const S: String; const Error, FirstLine: Boolean);
 begin
   // Inno switches the window off while it waits; on again, so Cancel can be pressed
   EnableWindow(WizardForm.Handle, True);
   if Copy(S, 1, 3) = '== ' then
-    WizardForm.StatusLabel.Caption := Copy(S, 4, Length(S)) + '...';
+    Step := Trim(Copy(S, 4, Length(S))) + '...'
+  else if Copy(S, 1, 3) = '@@ ' then
+  begin
+    Permille := StrToIntDef(Trim(Copy(S, 4, Length(S))), Permille);
+    WizardForm.ProgressGauge.Position := Permille;
+  end
+  else if Copy(S, 1, 3) = '## ' then
+    Detail := Trim(Copy(S, 4, Length(S)))
+  else
+    Exit;
+  ShowProgress;
 end;
 
 procedure RunSetup;
@@ -90,12 +130,16 @@ var
   Code: Integer;
   Params: String;
 begin
-  WizardForm.StatusLabel.Caption := 'Preparing...';
-  WizardForm.FilenameLabel.Caption := 'About 4 GB is downloaded. This can take a while, so please keep this window open.';
-  WizardForm.ProgressGauge.Style := npbstMarquee;
+  Step := 'Preparing...';
+  Detail := 'About 4 GB is downloaded. This can take a while, so please keep this window open.';
+  Permille := 0;
+  WizardForm.ProgressGauge.Max := 1000;
+  WizardForm.ProgressGauge.Position := 0;
+  ShowProgress;
   Params := '-NoProfile -ExecutionPolicy Bypass -File "' + ExpandConstant('{app}\installer\setup.ps1') + '"';
   Worked := ExecAndLogOutput('powershell.exe', Params, '', SW_HIDE, ewWaitUntilTerminated, Code, @OnSetupLine) and (Code = 0);
-  WizardForm.ProgressGauge.Style := npbstNormal;
+  if Worked then
+    WizardForm.ProgressGauge.Position := 1000;
   DeleteFile(ExpandConstant('{app}\setup.pid'));
 end;
 

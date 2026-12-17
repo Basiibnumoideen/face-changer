@@ -28,7 +28,9 @@ When you show or share the result with others, tell them that the face has been 
 
 3. YOUR PHOTOS AND CHARACTERS
 
-You may add only photos that you have the right to use. A person's face and a photograph of it may be protected by privacy, publicity and copyright law. No characters or photos of people come with this software.
+You may add only photos that you have the right to use. A person's face and a photograph of it may be protected by privacy, publicity and copyright law.
+
+The installer may include a starter set of character photos of public figures, taken from free-licence sources such as Wikimedia Commons and from the maker's own collection. They belong to their owners and are included for your private, personal use only. Do not publish or sell them. You can delete or replace them.
 
 
 4. FACE MODELS AND OTHER PARTS

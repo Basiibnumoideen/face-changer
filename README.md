@@ -20,7 +20,8 @@ computer and is free. Only the face changes: your hair, body and background stay
    **More info**, then **Run anyway**.
 4. Follow the pages: read and accept the agreement, choose the folder and the shortcuts, then
    **Install**. About 4 GB (Python, PyTorch and the face models) is downloaded; the time depends on
-   your internet speed.
+   your internet speed. The bar fills as the downloads finish, and the seven starter characters
+   come with the installer.
 
 It needs no administrator rights and uses about 6.5 GB in
 the folder you choose (by default `%LOCALAPPDATA%\Programs\FaceChanger`).
@@ -81,6 +82,10 @@ powershell -ExecutionPolicy Bypass -File installer\build.ps1 -Python .venv\Scrip
 
 1. Click **Add character** and choose clear photos of one person, or drag photos onto the window.
 2. Click a face, then press **Start camera** (or the Space bar).
+
+Press **F11**, double-click the video or click **Full screen** to fill the screen. The character strip
+slides away when the mouse is still and comes back when you move it. **Esc** leaves full screen.
+The app's title is hidden while the camera runs.
 
 Good photos are sharp, look straight at the camera and show one person with nothing covering the
 face. The face should be at least 120 pixels wide. Three to five photos work better than one.

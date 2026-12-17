@@ -28,7 +28,7 @@ if sys.stdout is None:  # pythonw: libraries that print would crash without some
 try:
     import torch  # noqa: F401  before Qt, so their DLLs do not clash
     import cv2
-    from PySide6.QtCore import QFile, QLockFile, QRectF, Qt, QThread, Signal
+    from PySide6.QtCore import QEvent, QFile, QLockFile, QPoint, QPropertyAnimation, QRect, QRectF, Qt, QThread, QTimer, Signal
     from PySide6.QtGui import QColor, QFont, QIcon, QImage, QKeySequence, QPainter, QPainterPath, QPen, QPixmap, \
         QShortcut
     from PySide6.QtWidgets import (QApplication, QButtonGroup, QFileDialog, QHBoxLayout, QInputDialog, QLabel,
@@ -59,6 +59,9 @@ QToolButton:hover {{ background: {SURFACE}; }}
 QToolButton:focus {{ border-color: {ACCENT}; }}
 QToolButton:checked {{ color: {TEXT}; font-weight: 600; }}
 QScrollArea {{ border: none; }}
+QWidget#panel[overlay="true"] {{ background: rgba(20, 21, 25, 228); border: 1px solid {LINE}; border-radius: 20px; }}
+#panel[overlay="true"] QScrollArea, #panel[overlay="true"] QScrollArea > QWidget,
+#panel[overlay="true"] QScrollArea > QWidget > QWidget {{ background: transparent; }}
 QScrollBar:horizontal {{ height: 8px; background: transparent; }}
 QScrollBar::handle:horizontal {{ background: {LINE}; border-radius: 4px; }}
 QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {{ width: 0; }}
@@ -110,10 +113,12 @@ def round_face(image, box=None, selected=False, size=72):
 
 class Screen(QWidget):
     """The video, or a message saying what to do."""
+    doubleClicked = Signal()
 
     def __init__(self):
         super().__init__()
         self.image, self.head, self.hint, self.warning = None, "", "", ""
+        self.radius = 16
         self.setMinimumSize(480, 270)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
 
@@ -125,17 +130,22 @@ class Screen(QWidget):
         self.image, self.warning = image, warning
         self.update()
 
+    def mouseDoubleClickEvent(self, _):
+        self.doubleClicked.emit()
+
     def paintEvent(self, _):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        if self.radius == 0:  # full screen: black all round
+            painter.fillRect(self.rect(), QColor("#000000"))
         area = QRectF(self.rect())
         if self.image is not None:  # keep the camera's shape, centred
             scale = min(area.width() / self.image.width(), area.height() / self.image.height())
             width, height = self.image.width() * scale, self.image.height() * scale
             area = QRectF((area.width() - width) / 2, (area.height() - height) / 2, width, height)
         clip = QPainterPath()
-        clip.addRoundedRect(area, 16, 16)
+        clip.addRoundedRect(area, self.radius, self.radius)
         painter.fillPath(clip, QColor("#121316"))
         painter.setClipPath(clip)
         if self.image is not None:
@@ -228,25 +238,48 @@ class Window(QWidget):
         self.setAcceptDrops(True)
         self.resize(1040, 820)
 
-        layout = QVBoxLayout(self)
+        self.fullscreen = self.panel_shown = False
+        self.last_mouse = None
+        self.page = layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 16, 20, 14)
         layout.setSpacing(12)
-        top = QHBoxLayout()
-        title = QLabel(TITLE, objectName="title")
+        self.header = QWidget()
+        top = QHBoxLayout(self.header)
+        top.setContentsMargins(0, 0, 0, 0)
+        self.title = QLabel(TITLE, objectName="title")
         self.status = QLabel("Loading", objectName="status")
-        top.addWidget(title)
+        top.addWidget(self.title)
         top.addStretch()
         top.addWidget(self.status)
-        layout.addLayout(top)
+        layout.addWidget(self.header)
 
         self.screen = Screen()
+        self.screen.doubleClicked.connect(self.toggle_fullscreen)
         layout.addWidget(self.screen, 1)
+
+        # everything under the video. In full screen it floats over the video and slides away
+        self.panel = QWidget(objectName="panel")
+        self.panel.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        below = QVBoxLayout(self.panel)
+        below.setContentsMargins(0, 0, 0, 0)
+        below.setSpacing(12)
 
         self.start = QPushButton("Start camera", objectName="start")
         self.start.clicked.connect(self.toggle)
         self.start.setEnabled(False)
         self.start.setCursor(Qt.CursorShape.PointingHandCursor)
-        layout.addWidget(self.start, 0, Qt.AlignmentFlag.AlignHCenter)
+        self.full = QPushButton("Full screen")
+        self.full.setToolTip("F11")
+        self.full.setFixedWidth(150)
+        self.full.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.full.clicked.connect(self.toggle_fullscreen)
+        row = QHBoxLayout()
+        row.addSpacing(150)  # as wide as the full screen button, so Start stays in the middle
+        row.addStretch()
+        row.addWidget(self.start)
+        row.addStretch()
+        row.addWidget(self.full)
+        below.addLayout(row)
 
         strip = QWidget()
         self.tiles = QHBoxLayout(strip)
@@ -257,9 +290,11 @@ class Window(QWidget):
         scroll.setWidgetResizable(True)
         scroll.setFixedHeight(128)
         scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        layout.addWidget(scroll)
+        below.addWidget(scroll)
 
-        actions = QHBoxLayout()
+        self.edit_bar = QWidget()
+        actions = QHBoxLayout(self.edit_bar)
+        actions.setContentsMargins(0, 0, 0, 0)
         self.actions = []
         actions.addStretch()
         for text, action in (("Add photos", self.add_photos), ("Rename", self.rename), ("Remove", self.remove)):
@@ -268,8 +303,16 @@ class Window(QWidget):
             self.actions.append(button)
             actions.addWidget(button)
         actions.addStretch()
-        layout.addLayout(actions)
+        below.addWidget(self.edit_bar)
+        layout.addWidget(self.panel)
 
+        self.slide = QPropertyAnimation(self.panel, b"pos", self)
+        self.slide.setDuration(220)
+        self.hide_timer = QTimer(self, singleShot=True)
+        self.hide_timer.timeout.connect(self.autohide)
+        QApplication.instance().installEventFilter(self)
+        QShortcut(QKeySequence(Qt.Key.Key_F11), self, activated=self.toggle_fullscreen)
+        QShortcut(QKeySequence(Qt.Key.Key_Escape), self, activated=lambda: self.set_fullscreen(False))
         QShortcut(QKeySequence(Qt.Key.Key_Space), self, activated=self.start.click)
         self.screen.message("Getting ready", "Loading the face models. This takes about 20 seconds.")
         self.draw_tiles()
@@ -379,6 +422,9 @@ class Window(QWidget):
         self.start.setProperty("live", live)
         self.start.style().polish(self.start)
         self.status.setText("Starting" if live else "Ready")
+        self.refresh_header()
+        if self.fullscreen:  # controls float away while the camera runs, and stay when it does not
+            self.poke() if live else self.move_panel(True)
 
     def show_frame(self, image, found, rate):
         camera = self.sender()
@@ -490,6 +536,101 @@ class Window(QWidget):
             self.select(next((n for n, card in self.cards.items() if card), None))
         else:
             self.draw_tiles()
+
+    # ---- full screen
+
+    def refresh_header(self):
+        """No title while the camera runs or in full screen: only the video."""
+        self.title.setVisible(self.camera is None and not self.fullscreen)
+        self.header.setVisible(not self.fullscreen)
+
+    def toggle_fullscreen(self):
+        self.set_fullscreen(not self.fullscreen)
+
+    def set_fullscreen(self, on):
+        if on == self.fullscreen:
+            return
+        self.fullscreen = on
+        self.hide_timer.stop()
+        self.slide.stop()
+        self.panel.setProperty("overlay", on)
+        if on:
+            self.was_maximized = self.isMaximized()
+            self.page.removeWidget(self.panel)
+            self.panel.setParent(self.screen)
+            self.page.setContentsMargins(0, 0, 0, 0)
+            self.page.setSpacing(0)
+            self.panel.layout().setContentsMargins(18, 14, 18, 14)
+        else:
+            self.page.setContentsMargins(20, 16, 20, 14)
+            self.page.setSpacing(12)
+            self.panel.layout().setContentsMargins(0, 0, 0, 0)
+            self.page.addWidget(self.panel)
+            self.screen.unsetCursor()
+        self.panel.style().unpolish(self.panel)
+        self.panel.style().polish(self.panel)
+        self.panel.show()
+        self.edit_bar.setVisible(not on)
+        self.full.setText("Exit full screen" if on else "Full screen")
+        self.screen.radius = 0 if on else 16
+        self.screen.update()
+        self.refresh_header()
+        if on:
+            self.showFullScreen()
+            self.move_panel(True, animate=False)
+            if self.camera:
+                self.hide_timer.start(2500)
+        else:
+            self.showMaximized() if self.was_maximized else self.showNormal()
+
+    def panel_spot(self, shown):
+        width = min(self.screen.width() - 40, 1100)
+        height = self.panel.sizeHint().height()
+        y = self.screen.height() - height - 24 if shown else self.screen.height() + 12
+        return QRect((self.screen.width() - width) // 2, y, width, height)
+
+    def move_panel(self, shown, animate=True):
+        spot = self.panel_spot(shown)
+        self.slide.stop()
+        self.panel.resize(spot.size())
+        self.panel_shown = shown
+        self.screen.setCursor(Qt.CursorShape.ArrowCursor if shown else Qt.CursorShape.BlankCursor)
+        if animate:
+            self.slide.setStartValue(self.panel.pos())
+            self.slide.setEndValue(spot.topLeft())
+            self.slide.start()
+        else:
+            self.panel.move(spot.topLeft())
+        self.panel.raise_()
+
+    def poke(self):
+        """The mouse moved or a key was pressed in full screen: show the controls for a while."""
+        if not self.panel_shown:
+            self.move_panel(True)
+        if self.camera:
+            self.hide_timer.start(2500)
+
+    def autohide(self):
+        if self.fullscreen and self.camera:
+            if self.panel.underMouse():
+                self.hide_timer.start(2500)
+            else:
+                self.move_panel(False)
+
+    def eventFilter(self, _, event):
+        kind = event.type()
+        if self.fullscreen and kind in (QEvent.Type.MouseMove, QEvent.Type.KeyPress):
+            # Qt repeats a move when widgets slide under a still mouse: only real moves count
+            spot = event.globalPosition().toPoint() if kind == QEvent.Type.MouseMove else None
+            if spot is None or spot != self.last_mouse:
+                self.last_mouse = spot or self.last_mouse
+                self.poke()
+        return False
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if self.fullscreen:
+            self.move_panel(self.panel_shown, animate=False)
 
     # ---- window
 
