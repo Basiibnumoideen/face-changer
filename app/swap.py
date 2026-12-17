@@ -18,7 +18,7 @@ from insightface.model_zoo import get_model
 ROOT = Path(__file__).resolve().parent.parent
 CHARACTERS = ROOT / "characters"
 PHOTOS = {".jpg", ".jpeg", ".png", ".webp", ".bmp"}
-SAMPLE = ROOT / "engine/FasterLivePortrait-windows/assets/examples/driving/d14.mp4"
+SAMPLE = ROOT / "tests/sample.mp4"  # any short video of one face; not part of the repository
 GPU_NAME = ""  # the graphics card in use, set by load()
 # how much of the 128px swapped square shows: 0 at the rim, soft edge inwards
 MASK = cv2.GaussianBlur(cv2.copyMakeBorder(np.ones((104, 104), np.float32), 12, 12, 12, 12,

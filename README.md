@@ -6,7 +6,8 @@ computer and is free. Only the face changes: your hair, body and background stay
 ## What you need
 
 - Windows 11 (64-bit)
-- An NVIDIA graphics card with 6 GB or more and a recent driver (built on an RTX 4050 laptop)
+- An NVIDIA graphics card and a driver from late 2022 or later. It was built and tested on an RTX 4050
+  laptop (6 GB). Cards with less memory get a lighter setting; that is not tested.
 - A webcam, internet for the first install, and about 9 GB of free disk space
 - Close games while you use it: they share the graphics card and slow the video down
 
@@ -25,6 +26,12 @@ computer and is free. Only the face changes: your hair, body and background stay
 
 It needs no administrator rights and uses about 6.5 GB in
 the folder you choose (by default `%LOCALAPPDATA%\Programs\FaceChanger`).
+
+**To update**, download the newest `FaceChanger-Setup.exe` and run it again. It installs over the old
+version and keeps your characters.
+
+**To share it**, send a friend that one file. Setup downloads the AI models from their original
+sources, and the starter characters are inside the installer.
 
 **If setup stops**, check your internet connection and run the installer again; it keeps what has
 finished downloading. The reason is written in `install.log` in the folder above.

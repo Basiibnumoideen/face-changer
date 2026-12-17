@@ -4,7 +4,7 @@
 [Setup]
 AppId={{B7D1F3A4-52C8-4E0B-9C6A-1E8F4D2A7B35}
 AppName=Face Changer
-AppVersion=1.1
+AppVersion=1.2
 DefaultDirName={localappdata}\Programs\FaceChanger
 ; per user, no admin: the app saves characters into its own folder
 PrivilegesRequired=lowest
