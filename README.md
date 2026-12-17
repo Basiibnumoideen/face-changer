@@ -80,15 +80,26 @@ powershell -ExecutionPolicy Bypass -File installer\build.ps1 -Python .venv\Scrip
 
 ## Use
 
-1. Click **Add character** and choose clear photos of one person, or drag photos onto the window.
-2. Click a face, then press **Start camera** (or the Space bar).
+The window is the video, with a row of faces under it and a few round buttons.
 
-Press **F11**, double-click the video or click **Full screen** to fill the screen. The character strip
-slides away when the mouse is still and comes back when you move it. **Esc** leaves full screen.
-The app's title is hidden while the camera runs.
+- Click a face, then press the camera button (or the Space bar). Press it again to stop.
+- **+** adds a character: choose clear photos of one person, or drag photos onto the window.
+  **?** shows a short guide, which also opens the first time you start the app.
+- Right-click a face to add photos, rename it or remove it.
+- The small arrow above the faces hides or shows them.
+- **F11**, a double-click on the video, or the corner button at the bottom right makes it full screen.
+  In full screen the faces are hidden (the arrow brings them back) and the buttons slide away when
+  the mouse is still. **Esc** leaves full screen.
 
 Good photos are sharp, look straight at the camera and show one person with nothing covering the
 face. The face should be at least 120 pixels wide. Three to five photos work better than one.
+
+## Other graphics cards
+
+Every card uses the same models, so the picture quality is the same; only the speed changes with
+the card (the corner of the video shows the frames a second). Setup checks the card and driver
+first and says what is wrong before it downloads anything. It needs an NVIDIA card with a driver
+from late 2022 or later. RTX 50 cards are not supported yet.
 
 ## Use it responsibly
 

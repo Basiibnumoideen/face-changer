@@ -98,9 +98,19 @@ try {
     Set-Location $root
     Set-Content $log 'Face Changer setup'
     Set-Content "$root\setup.pid" $PID  # for the installer's Cancel button
-    if (-not (Get-CimInstance Win32_VideoController | Where-Object Name -match 'NVIDIA')) {
-        throw 'Face Changer needs an NVIDIA graphics card, and none was found.'
+    # check the card first, so nobody waits for 4 GB of downloads that cannot work
+    $card = Get-CimInstance Win32_VideoController | Where-Object Name -match 'NVIDIA' | Select-Object -First 1
+    if (-not $card) { throw 'Face Changer needs an NVIDIA graphics card, and this PC does not have one.' }
+    if ($card.Name -match 'RTX 50\d\d') { throw "The $($card.Name) is too new: RTX 50 cards are not supported yet." }
+    $smi = Get-Command nvidia-smi.exe -ErrorAction SilentlyContinue
+    if ($smi) {
+        try { $driver = [version](& $smi.Source --query-gpu=driver_version --format=csv,noheader | Select-Object -First 1).Trim() }
+        catch { $driver = $null }
+        if ($driver -and $driver -lt [version]'527.41') {
+            throw "The NVIDIA driver ($driver) is too old. Update it at nvidia.com/drivers, restart, then run setup again."
+        }
     }
+    Add-Content $log "Graphics card: $($card.Name)"
 
     Say 'Getting Python 3.10'
     Show-Progress 'python' 0

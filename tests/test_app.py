@@ -66,6 +66,9 @@ SHOTS.mkdir(parents=True, exist_ok=True)
 app = QApplication([])
 app.setStyle("Fusion")
 app.setStyleSheet(main.STYLE)
+seen = main.SEEN.exists()
+if seen:
+    main.SEEN.unlink()  # so the first-run guide shows
 window = main.Window()
 window.show()
 window.loader.start()
@@ -73,24 +76,42 @@ shot(window, "1-loading")
 wait(lambda: window.start.isEnabled())
 names = list(window.cards)
 assert len(names) >= 2 and window.selected == names[0]
-assert window.title.isVisible()
+assert window.screen.badge.startswith("Face Changer")
+wait(lambda: window.guide is not None and window.guide.isVisible(), 5)  # shown by itself the first time
+shot(window.guide, "1a-guide")
+window.guide.accept()
+pause(0.3)
+assert main.SEEN.exists()
 shot(window, "2-ready")
 
 window.toggle()
 wait(lambda: window.screen.image is not None)
 pause(3)
 shot(window, "3-live")
-print("status:", window.status.text())
+print("badge:", window.screen.badge)
+assert window.screen.badge.startswith("Live")
 window.select(names[1])  # switch while live
 pause(2)
 assert window.camera and window.screen.image is not None and window.selected == names[1]
 shot(window, "4-switched")
-assert not window.title.isVisible(), "the title must not show while the camera runs"
+assert "Face Changer" not in window.screen.badge, "the name must not show while the camera runs"
+assert window.start.property("role") == "stop"
 
-# full screen: video fills the window, the controls float over it and slide away, a mouse move brings them back
+# hide and show the faces with the small arrow
+assert window.strip.isVisible()
+window.pill.click()
+pause(0.3)
+assert not window.strip.isVisible() and window.models_shown is False
+shot(window, "4-faces-hidden")
+window.pill.click()
+pause(0.3)
+assert window.strip.isVisible()
+
+# full screen: video fills the window, the faces are hidden, the controls float over it and slide away
 window.set_fullscreen(True)
 pause(1.2)
-assert window.isFullScreen() and window.panel.parent() is window.screen and not window.header.isVisible()
+assert window.isFullScreen() and window.panel.parent() is window.screen
+assert not window.strip.isVisible(), "the faces must be hidden in full screen"
 assert window.panel_shown and window.panel.y() < window.screen.height()
 shot(window, "4a-fullscreen")
 pause(3.5)
@@ -99,13 +120,15 @@ shot(window, "4b-fullscreen-hidden")
 window.poke()
 pause(0.6)
 assert window.panel_shown and window.panel.y() < window.screen.height(), "controls did not come back"
-shot(window, "4c-fullscreen-controls")
+window.pill.click()  # faces on again, over the video
+pause(0.5)
+assert window.strip.isVisible() and window.panel.y() + window.panel.height() <= window.screen.height()
+shot(window, "4c-fullscreen-faces")
 window.toggle_fullscreen()
 pause(1)
 assert not window.isFullScreen() and window.panel.parent() is window and window.panel.isVisible()
-assert not window.title.isVisible() and window.edit_bar.isVisible()
+assert window.strip.isVisible(), "the faces were on before full screen, so they come back"
 shot(window, "4d-windowed-again")
-
 
 Video.blank = True
 wait(lambda: window.screen.warning, 10)
@@ -113,8 +136,8 @@ shot(window, "5-no-face")
 Video.blank = False
 wait(lambda: not window.screen.warning, 10)
 window.toggle()
-assert window.camera is None and window.screen.image is None and window.start.text() == "Start camera"
-assert window.title.isVisible()
+assert window.camera is None and window.screen.image is None and window.start.property("role") == "go"
+assert window.screen.badge.startswith("Face Changer")
 
 # add, rename and remove, with the dialogs answered automatically
 QMessageBox.information = QMessageBox.warning = staticmethod(lambda *args: print("dialog:", args[2]))
@@ -135,4 +158,6 @@ assert window.camera is None
 shot(window, "6-empty")
 window.close()
 shutil.rmtree(temp, ignore_errors=True)
+if not seen:
+    main.SEEN.unlink()  # leave it as found
 print("app test passed")

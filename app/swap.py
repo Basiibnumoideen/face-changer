@@ -19,20 +19,35 @@ ROOT = Path(__file__).resolve().parent.parent
 CHARACTERS = ROOT / "characters"
 PHOTOS = {".jpg", ".jpeg", ".png", ".webp", ".bmp"}
 SAMPLE = ROOT / "engine/FasterLivePortrait-windows/assets/examples/driving/d14.mp4"
-GPU = ["CUDAExecutionProvider", "CPUExecutionProvider"]
+GPU_NAME = ""  # the graphics card in use, set by load()
 # how much of the 128px swapped square shows: 0 at the rim, soft edge inwards
 MASK = cv2.GaussianBlur(cv2.copyMakeBorder(np.ones((104, 104), np.float32), 12, 12, 12, 12,
                                            cv2.BORDER_CONSTANT), (0, 0), 5)
 
 
+def providers():
+    """Settings that suit this PC's graphics card. The result looks the same on every card; only the speed differs."""
+    global GPU_NAME
+    if not torch.cuda.is_available():
+        raise RuntimeError("No working NVIDIA graphics card was found. Update the NVIDIA driver, then restart the PC.")
+    card = torch.cuda.get_device_properties(0)
+    GPU_NAME = card.name.replace("NVIDIA ", "").replace("GeForce ", "")
+    if card.major < 5:
+        raise RuntimeError(f"The graphics card ({card.name}) is too old for Face Changer.")
+    # a small card keeps spare memory by not testing every convolution method
+    options = {"cudnn_conv_algo_search": "HEURISTIC"} if card.total_memory < 5 * 2**30 else {}
+    return [("CUDAExecutionProvider", options), "CPUExecutionProvider"]
+
+
 def load():
+    use = providers()
     analyser = FaceAnalysis(name="buffalo_l", root=str(ROOT / "models"),
-                            allowed_modules=["detection", "recognition"], providers=GPU)
+                            allowed_modules=["detection", "recognition"], providers=use)
     analyser.prepare(ctx_id=0, det_size=(640, 640))
-    swapper = get_model(str(ROOT / "models/inswapper_128.onnx"), providers=GPU)
+    swapper = get_model(str(ROOT / "models/inswapper_128.onnx"), providers=use)
     # a silent CPU fallback would run at 1-3 fps
     if swapper.session.get_providers()[0] != "CUDAExecutionProvider":
-        raise RuntimeError("The graphics card was not used (CUDA failed to load).")
+        raise RuntimeError("The graphics card was not used (CUDA failed to load). Update the NVIDIA driver.")
     return analyser, swapper
 
 

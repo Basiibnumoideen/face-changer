@@ -30,7 +30,7 @@ SolidCompression=yes
 WizardStyle=modern
 
 [Messages]
-WelcomeLabel2=This installs [name/ver] for your Windows account.%n%nYou need an NVIDIA graphics card, about 9 GB of free space and an internet connection: about 4 GB is downloaded during setup.
+WelcomeLabel2=This puts [name] on your PC. It lets you change your face to a character's face on your webcam.%n%nYou need an NVIDIA graphics card, about 9 GB of free space and an internet connection. Setup downloads about 4 GB, so it takes a while. Just keep clicking Next.
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Shortcuts:"
@@ -66,12 +66,13 @@ Type: filesandordirs; Name: "{app}\download"
 Type: filesandordirs; Name: "{app}\models"
 Type: filesandordirs; Name: "{app}\app\__pycache__"
 Type: files; Name: "{app}\install.log"
+Type: files; Name: "{app}\curl.err"
 
 [Code]
 var
   Worked: Boolean;
   Seen, Permille: Integer;
-  Step, Detail: String;
+  Step, Detail, Reason: String;
 
 function SetupWorked: Boolean;
 begin
@@ -120,6 +121,11 @@ begin
   end
   else if Copy(S, 1, 3) = '## ' then
     Detail := Trim(Copy(S, 4, Length(S)))
+  else if Copy(S, 1, 14) = 'Setup failed: ' then
+  begin
+    Reason := Trim(Copy(S, 15, 300));
+    Exit;
+  end
   else
     Exit;
   ShowProgress;
@@ -160,11 +166,18 @@ end;
 
 procedure CurPageChanged(CurPageID: Integer);
 begin
-  if (CurPageID = wpFinished) and not Worked then
+  if CurPageID <> wpFinished then
+    Exit;
+  if Worked then
+    WizardForm.FinishedLabel.Caption := 'Face Changer is ready.' + #13#10#13#10 +
+      'Click Finish to open it. The first time, a short guide shows how to add a character.'
+  else
   begin
     WizardForm.FinishedHeadingLabel.Caption := 'Face Changer is not ready yet';
-    WizardForm.FinishedLabel.Caption := 'The downloads did not finish. Run this installer again: it keeps what has finished downloading.' + #13#10#13#10 +
-      'The reason is in install.log, in the folder you installed to.';
+    if Reason = '' then
+      Reason := 'The downloads did not finish.';
+    WizardForm.FinishedLabel.Caption := Reason + #13#10#13#10 +
+      'Run this installer again to try again: it keeps what has finished downloading.';
   end;
 end;
 
